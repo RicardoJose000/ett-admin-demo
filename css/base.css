@@ -1,0 +1,7 @@
+@font-face{font-family:Hanken;src:url(../fonts/hanken.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:Bricolage;src:url(../fonts/bricolage.woff2) format("woff2");font-weight:200 800;font-display:swap}
+:root{--navy:#0a2458;--tinta:#0d2148;--gris:#51617f;--linea:#dbe6f6;--fondo:#eff6ff;--azul:#1b62f5;--azul2:#0f4bd0;--ok:#0b7a3b;--okf:#e2f7ea;--av:#a55300;--avf:#fff0dc;--mal:#c0233f;--malf:#ffe7eb;--vio:#5b37d6;--viof:#eee9ff;--azf:#e3eeff;--verde:#08796c;--verf:#dcf6f2;--r:14px;--sal:cubic-bezier(.2,.8,.2,1)}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;color:var(--tinta);font:400 16px/1.5 Hanken,system-ui,sans-serif}
+h1,h2,h3{font-family:Bricolage,Hanken,sans-serif;line-height:1.12;margin:0;letter-spacing:-.015em;text-wrap:balance}p{margin:0}a{color:inherit}img,video,canvas{display:block;max-width:100%}
+button,input,select{font:inherit;color:inherit}:focus-visible{outline:3px solid #7fabff;outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
