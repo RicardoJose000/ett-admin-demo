@@ -1,24 +1,20 @@
-const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], quieto = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], quieto = matchMedia('(prefers-reduced-motion:reduce)').matches, lim = x => Math.min(1, Math.max(0, x));
 let en = (new URLSearchParams(location.search).get('lang') || localStorage.getItem('lang')) === 'en';
 const T = $$('[data-en]'); T.forEach(x => { x.dataset.es = x.textContent; });
-function idioma() {
-  T.forEach(x => { x.textContent = en ? x.dataset.en : x.dataset.es; }); document.documentElement.lang = en ? 'en' : 'es'; const b = $('#idioma'); b.textContent = en ? 'ES' : 'EN'; b.setAttribute('aria-label', en ? 'Cambiar a español' : 'Switch to English');
-  const h = $('.txt h1'), t = h.textContent; h.setAttribute('aria-label', t); h.innerHTML = t.split(' ').map((p, i) => `<span class="pal" aria-hidden="true" style="--n:${i}">${p}</span>`).join(' ');
-}
+const idioma = () => { T.forEach(x => { x.textContent = en ? x.dataset.en : x.dataset.es; }); document.documentElement.lang = en ? 'en' : 'es'; const b = $('#idioma'); b.textContent = en ? 'ES' : 'EN'; b.setAttribute('aria-label', en ? 'Cambiar a español' : 'Switch to English'); };
 idioma(); $('#idioma').onclick = () => { en = !en; localStorage.setItem('lang', en ? 'en' : 'es'); idioma(); };
 if (quieto) $('#cine').pause();
-const io = new IntersectionObserver(l => l.forEach(e => { if (e.isIntersecting) { e.target.classList.add('v'); io.unobserve(e.target); } }), { threshold: .15 });
-$$('.real h2,.dos>div,.fallos h2,.fallos p,.fs div,.fin div').forEach((x, i) => { x.classList.add('rev'); x.style.transitionDelay = (i % 3) * 70 + 'ms'; io.observe(x); });
-const v = $('.fin video'); new IntersectionObserver(e => { if (quieto) return; if (e[0].isIntersecting) { if (!v.src) v.src = v.dataset.src; v.play().catch(() => {}); } else v.pause(); }, { rootMargin: '200px' }).observe(v);
-if (!quieto && matchMedia('(hover:hover)').matches) $$('.iman').forEach(b => { b.onpointermove = e => { const r = b.getBoundingClientRect(); b.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * .16}px,${(e.clientY - r.top - r.height / 2) * .28}px)`; }; b.onpointerleave = () => { b.style.transform = ''; }; });
-let exp, P = $$('#pasos li'), C = $('#cuento');
-const mueve = () => {
-  const y = scrollY, h = innerHeight; $('.top').classList.toggle('baja', y > 40);
-  if (!quieto) { $('#cine').style.transform = `translateY(${y * .22}px)`; const r = $('.pant').getBoundingClientRect(); $('.pant').style.setProperty('--g', Math.min(1, Math.max(0, (h * 1.02 - r.top) / (h * .72))).toFixed(3)); const f = $('.fin').getBoundingClientRect(); if (f.top < h) v.style.transform = `translateY(${f.top * -.07}px)`; }
-  const c = C.getBoundingClientRect(), p = Math.min(1, Math.max(0, -c.top / (c.height - h))), n = Math.min(5, Math.floor(p * 6));
-  P.forEach((li, i) => { li.classList.toggle('on', i === n); li.classList.toggle('ya', i < n); }); exp?.progreso(Math.min(6, p * 6 + Math.min(.55, p * 9)));
-};
+const fin = $('.fin video'), vs = ['almacen', 'obra', 'soldador', 'montaje'].map(n => Object.assign(document.createElement('video'), { muted: true, loop: true, playsInline: true, preload: 'none', src: `media/${n}.mp4`, poster: `media/${n}.jpg` }));
+new IntersectionObserver(e => { if (quieto) return; if (e[0].isIntersecting) { fin.src ||= fin.dataset.src; fin.play().catch(() => {}); } else fin.pause(); }, { rootMargin: '200px' }).observe(fin);
+// Escenas 3D: cada una se carga al acercarse y avanza con el scroll.
+const E = [
+  { sec: $('#vuelo'), li: $$('#vuelo li'), abre: m => m.crearMapa($('#cmapa'), { fijo: quieto, gente: [[0, 'Madrid', 'Lyon'], [5, 'Valencia', 'Bordeaux'], [1, 'A Coruña', 'Bordeaux'], [6, 'Barcelona', 'Lille'], [3, 'Sevilla', 'Lille']].map(([i, origen, destino]) => ({ id: i, origen, destino, foto: `img/av/${i}.jpg` })), evita: () => { const x = $('#vuelo li.on'); if (!x) return; const b = x.getBoundingClientRect(), c = $('#cmapa').getBoundingClientRect(); return [b.left - c.left - 8, b.top - c.top - 8, b.right - c.left + 8, b.bottom - c.top + 8]; } }), v: p => p, paso: p => p < .2 ? 0 : p < .5 ? 1 : p < .78 ? 2 : 3 },
+  { sec: $('#cuento'), li: $$('#pasos li'), abre: m => m.crearExpediente($('#c3d'), { fijo: quieto }), v: p => Math.min(6, p * 6 + Math.min(.55, p * 9)), paso: p => Math.min(5, Math.floor(p * 6)) },
+  { sec: $('#muro'), li: $$('#muro li'), abre: async m => { await Promise.all(vs.map(async v => { v.cartel = new Image(); v.cartel.src = v.poster; await v.cartel.decode(); })); await Promise.all(vs.map(v => new Promise(r => { v.preload = 'auto'; v.onloadeddata = v.onerror = r; v.load(); setTimeout(r, 2500); }))); return m.crearMuro($('#cmuro'), vs, { fijo: quieto }); }, v: p => { const x = p * 3, i = Math.min(2, Math.floor(x)), f = lim((x - i - .25) / .5); return i + f * f * (3 - 2 * f); }, paso: p => Math.round(p * 3) }];
+const mueve = () => { const h = innerHeight; $('.top').classList.toggle('baja', scrollY > 40); if (!quieto) { const r = $('.pant').getBoundingClientRect(); $('.pant').style.setProperty('--g', lim((h * 1.02 - r.top) / (h * .72)).toFixed(3)); }
+  for (const s of E) { const c = s.sec.getBoundingClientRect(); if (c.top > h * 1.5 || c.bottom < -h) continue; const p = lim(-c.top / (c.height - h)), n = s.paso(p); s.li.forEach((x, i) => x.classList.toggle('on', i === n)); s.obj?.progreso(s.v(p)); } };
 addEventListener('scroll', mueve, { passive: true }); addEventListener('resize', mueve); mueve();
-new IntersectionObserver(async (e, o) => { if (!e[0].isIntersecting) return; o.disconnect(); try { await document.fonts.load('700 62px Bricolage'); exp = (await import('./expediente3d.js')).crearExpediente($('#c3d'), { fijo: quieto }); mueve(); } catch { $('.tres').style.display = 'none'; } }, { rootMargin: '900px' }).observe(C);
+let mod; for (const s of E) new IntersectionObserver(async (e, o) => { if (!e[0].isIntersecting) return; o.disconnect(); try { await Promise.all([document.fonts.load('700 62px Bricolage'), document.fonts.load('700 40px Hanken')]); s.obj = await s.abre(await (mod ??= import('./tresd.js'))); s.sec.dataset.lista = 1; mueve(); } catch (x) { console.warn('3D no disponible', x); s.sec.classList.add('sin3d'); } }, { rootMargin: '1200px' }).observe(s.sec);
+new IntersectionObserver(e => { for (const v of vs) if (e[0].isIntersecting && !quieto) v.play().catch(() => {}); else v.pause(); }, { rootMargin: '100px' }).observe($('#muro'));
 document.documentElement.dataset.listo = '1';
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -9,7 +9,7 @@ export const EJEMPLOS = [
 export async function dibujar(e) {
   const c = document.createElement('canvas'); c.width = 1240; c.height = 800; const x = c.getContext('2d');
   x.fillStyle = '#f6faff'; x.fillRect(0, 0, 1240, 800); x.fillStyle = '#dcebff'; x.fillRect(0, 0, 1240, 92); x.fillStyle = '#0a2458'; x.font = '700 36px Arial'; x.fillText('FICHA DE EJEMPLO, DATOS INVENTADOS', 40, 60);
-  await new Promise(r => { const i = new Image(); i.onload = () => { x.drawImage(i, 40, 130, 250, 250); r(); }; i.onerror = r; i.src = new URL(`../img/av/${e.av}.svg`, import.meta.url); });
+  await new Promise(r => { const i = new Image(); i.onload = () => { { const k = Math.max(250 / i.width, 300 / i.height); x.save(); x.beginPath(); x.rect(40, 130, 250, 300); x.clip(); x.drawImage(i, 165 - i.width * k / 2, 130, i.width * k, i.height * k); x.restore(); }; r(); }; i.onerror = r; i.src = new URL(`../img/av/${e.av}.jpg`, import.meta.url); });
   const F = [['NOMBRE', e.nombre], ['APELLIDOS', e.apellidos], ['NIE', e.cuerpo + letraDoc(e.cuerpo)], ['NACIONALIDAD', e.nac], ['NACIMIENTO', e.nacim], ['CADUCIDAD', e.cad], ['LUGAR', e.lugar], ['PASAPORTE', e.pas], ['DIRECCION', e.dir], ['CP', e.cp], ['CIUDAD', e.ciudad], ['PROVINCIA', e.prov]];
   F.forEach(([k, v], i) => { x.fillStyle = '#26344f'; x.font = '30px Arial'; x.fillText(k + ':', 350, 160 + i * 52); x.fillStyle = '#000'; x.font = '700 32px Arial'; x.fillText(v, 640, 160 + i * 52); });
   return c.toDataURL('image/png');

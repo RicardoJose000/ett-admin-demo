@@ -185,7 +185,7 @@ function siguiente(e, a) {
   return btn('verpaq', L('Ver expediente completo', 'View complete file'), 'eye', '', D);
 }
 const nada = (t, b = '') => `<div class="nada"><p>${t}</p>${b}</div>`;
-const persona = e => `<a class="per" href="#empleado/${e.id}"><img src="../img/av/${e.avatar % 10}.svg" alt="" width="40" height="40"><span>${esc(nom(e))}</span></a>`;
+const persona = e => `<a class="per" href="#empleado/${e.id}"><img src="../img/av/${e.avatar % 10}.jpg" alt="" width="40" height="40"><span>${esc(nom(e))}</span></a>`;
 const filtra = () => { const q = norm(busca); return st.empleados.filter(e => !q || norm([nom(e), e.nie, e.naf, e.asignaciones.map(a => a.cliente)].join(' ')).includes(q)); };
 function tablaEmp(n) {
   const l = filtra(), t = Math.max(1, Math.ceil(l.length / n)); pag = Math.min(pag, t - 1); const v = l.slice(pag * n, pag * n + n);
@@ -195,13 +195,23 @@ function tablaEmp(n) {
 const buscador = () => `<label class="busca">${ico('search')}<input id="q" type="search" value="${esc(busca)}" placeholder="${L('Nombre, NIE, NAF o empresa', 'Name, NIE, NAF or company')}" aria-label="${L('Buscar', 'Search')}"></label>`;
 const ficha = e => `<dl class="datos">${[['NIE', e.nie], ['NAF', verNaf(e.naf) || L('Pendiente', 'Pending')], [L('Nacionalidad', 'Nationality'), e.nacionalidad], [L('Nacimiento', 'Date of birth'), `${fechaES(e.nacimiento)}${e.lugarNac ? ', ' + e.lugarNac : ''}`], [L('Caducidad', 'Expiry'), fechaES(e.caducidad)], [L('Pasaporte', 'Passport'), e.pasaporte || '-'], [L('Dirección', 'Address'), `${e.direccion}, ${e.cp} ${e.ciudad}`]].map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
 
+const destino = a => (/(Lyon|Bordeaux|Lille|Paris)/i.exec(a.centro) || [, ''])[1], origen = e => ({ Madrid: 'Madrid', Valencia: 'Valencia', Sevilla: 'Sevilla', Barcelona: 'Barcelona', Murcia: 'Murcia', 'A Coruña': 'A Coruña' })[e.ciudad] || ({ Madrid: 'Madrid', Valencia: 'Valencia', Sevilla: 'Sevilla', Barcelona: 'Barcelona', Murcia: 'Murcia', 'A Coruña': 'A Coruña' })[e.provincia] || 'Madrid';
+const ruta_ = (e, a) => { const d = destino(a), n = { Bordeaux: 'Burdeos', Paris: 'París' }[d] || d; return [`${origen(e)} – ${n || 'Francia'}, desde el ${fechaES(a.inicio)}`, `${origen(e)} – ${d || 'France'}, from ${fechaES(a.inicio)}`]; };
+const clip = a => { const p = norm(a.puesto), n = /SOLDA/.test(p) ? 'soldador' : /CARRET|PEDIDO|ALMAC/.test(p) ? 'almacen' : /AGRIC|PODA|VEND/.test(p) ? '' : /OBRA|ALBAN/.test(p) ? 'obra' : 'montaje'; return n ? `<video muted loop playsinline ${matchMedia('(prefers-reduced-motion:reduce)').matches ? '' : 'autoplay'} poster="../media/${n}.jpg" src="../media/${n}.mp4"></video>` : '<img src="../media/vina.jpg" alt="">'; };
+const mapaC = document.createElement('div'); mapaC.className = 'caja3d'; mapaC.innerHTML = `<canvas role="img" aria-label="Mapa 3D"></canvas>`; let mapa, mapaK = '';
+async function pon_mapa() {
+  const r = $('.mapa3'); if (!r) return; r.append(mapaC); const G = st.empleados.map(e => ({ e, a: ultimos(e) })).filter(x => x.a && destino(x.a)).map(({ e, a }) => ({ id: e.id, foto: new URL(`../img/av/${e.avatar % 10}.jpg`, location.href).href, origen: origen(e), destino: destino(a) })), k = JSON.stringify(G);
+  if (k !== mapaK) { mapaK = k; const viejo = mapa; mapa = null; if (viejo) { viejo.destruir(); $('canvas', mapaC).replaceWith($('canvas', mapaC).cloneNode()); } try { await document.fonts.load('700 46px Bricolage'); const m = await (await import('./tresd.js')).crearMapa($('canvas', mapaC), { modo: 'panel', gente: G, fijo: matchMedia('(prefers-reduced-motion:reduce)').matches, alElegir: id => { st.sel = id; guardar(); pinta(); } }); if (mapaK !== k) return m.destruir(); mapa = m; mapaC.dataset.listo = 1; } catch (x) { console.warn('3D no disponible', x); mapaK = ''; mapaC.classList.add('sin3d'); } }
+  mapa?.foco(sel()?.id);
+}
 const V = {
   inicio() {
     const T = todas(), hoy = isoDia(), e = sel(), a = e && ultimos(e), act = T.filter(x => x.a.inicio <= hoy && x.a.fin >= hoy).length, pn = T.filter(x => !completa(x.a)).length;
     const tile = (r, c, i, n, t) => `<a class="tile ${c}" href="#${r}"><span class="ti">${ico(i)}</span><span><b data-cuenta="${n}">${n}</b>${t}</span>${ico('arrow-right', 'fl')}</a>`;
     return `<section class="tiles">${tile('empleados', 'azul', 'users', st.empleados.length, L('Empleados', 'Employees'))}${tile('contratos', 'ok', 'check', act, L('Trabajando hoy', 'Working today'))}${tile('ss', 'aviso', 'clock', pn, L('Expedientes en curso', 'Files in progress'))}${tile('documentos', 'viol', 'file-text', st.docs.length, L('PDF archivados', 'PDFs filed'))}</section>
+    <section class="p mapa"><div class="mapa3"></div><div class="mtx"><h2>${L('Quién trabaja dónde', 'Who works where')}</h2>${a ? `<p><b>${esc(nom(e))}</b><br>${esc(L(...ruta_(e, a)))}</p>${pilEmp(e)}` : ''}<small>${L('Pulse una foto para elegir a la persona. Arrastre para girar el mapa.', 'Click a photo to choose the person. Drag to turn the map.')}</small></div></section>
     <div class="g1"><div class="col"><section class="p"><div class="pt"><h2>${L('Gestión de empleados', 'Employee management')}</h2>${buscador()}</div><div id="tabla" data-n="5">${tablaEmp(5)}</div></section>
-    <div class="g2">${e ? `<section class="p"><div class="pt"><h2>${L('Ficha del empleado', 'Employee details')}</h2></div><div class="det"><img src="../img/av/${e.avatar % 10}.svg" alt="" width="190" height="220"><div><h3>${esc(nom(e))}</h3>${ficha(e)}</div></div><div class="pie izq">${btn('editar', L('Editar', 'Edit'), 'pencil', '', `data-e="${e.id}"`)}${btn('ver', L('Abrir ficha', 'Open record'), 'folder-open', 'sec', `data-e="${e.id}"`)}</div></section>` : ''}
+    <div class="g2">${e ? `<section class="p"><div class="pt"><h2>${L('Ficha del empleado', 'Employee details')}</h2></div><div class="det"><img src="../img/av/${e.avatar % 10}.jpg" alt="" width="190" height="220"><div><h3>${esc(nom(e))}</h3>${ficha(e)}</div></div><div class="pie izq">${btn('editar', L('Editar', 'Edit'), 'pencil', '', `data-e="${e.id}"`)}${btn('ver', L('Abrir ficha', 'Open record'), 'folder-open', 'sec', `data-e="${e.id}"`)}</div></section>` : ''}
     <section class="p"><div class="pt"><h2>${L('Acciones rápidas', 'Quick actions')}</h2></div><div class="rap">${[['nueva', 'upload', 'azul', L('Subir documento', 'Upload document')], ['ss', 'search', 'verde', L('Consultar NAF', 'Look up NAF')], ['contratos', 'file-signature', 'viol', L('Generar contratos', 'Generate contracts')], ['a1', 'shield-check', 'aviso', L('Gestionar A1', 'Manage A1')], ['documentos', 'files', 'verde', L('Unir PDF', 'Merge PDFs')], ['informes', 'chart-column', 'azul', L('Ver informes', 'View reports')]].map(x => `<a href="#${x[0]}" class="${x[2]}">${ico(x[1])}<span>${x[3]}</span></a>`).join('')}</div></section></div></div>
     ${e && a ? `<section class="p fl3"><div class="pt"><h2>${L('Estado del proceso', 'Workflow status')}</h2><a href="#empleado/${e.id}">${esc(e.nombre)}</a></div><div class="ranura"></div>${flujo(e, a)}<div class="pie">${siguiente(e, a)}</div></section>` : `<section class="p">${nada(L('Todavía no hay asignaciones.', 'There are no assignments yet.'))}</section>`}</div>`;
   },
@@ -209,7 +219,7 @@ const V = {
   empleado() {
     const e = emp(ruta[1]); if (!e) return nada(L('Esta ficha ya no existe.', 'This record no longer exists.'), `<a class="b" href="#empleados">${L('Ver empleados', 'View employees')}</a>`);
     const a = asg(e, ruta[2]); st.sel = e.id;
-    return `<div class="g1"><div class="col"><section class="p"><div class="det"><img src="../img/av/${e.avatar % 10}.svg" alt="" width="190" height="220"><div>${ficha(e)}</div></div><div class="pie izq">${btn('editar', L('Editar ficha', 'Edit record'), 'pencil', 'sec', `data-e="${e.id}"`)}</div></section>
+    return `<div class="g1"><div class="col"><section class="p conv">${a ? `<div class="oficio">${clip(a)}<h2>${esc(a.puesto)}<span>${esc(a.cliente)}</span></h2></div>` : ''}<div class="det"><img src="../img/av/${e.avatar % 10}.jpg" alt="" width="190" height="220"><div>${ficha(e)}</div></div><div class="pie izq">${btn('editar', L('Editar ficha', 'Edit record'), 'pencil', 'sec', `data-e="${e.id}"`)}</div></section>
     <section class="p"><div class="pt"><h2>${L('Asignaciones', 'Assignments')}</h2><span>${L('El historial se conserva siempre', 'History is always kept')}</span></div><div class="asgs">${[...e.asignaciones].reverse().map(x => `<a href="#empleado/${e.id}/${x.id}" class="${x.id === a?.id ? 'on' : ''}"><b>${esc(x.cliente)}</b><span>${esc(x.puesto)}</span><span class="num">${fechaES(x.inicio)} – ${fechaES(x.fin)}</span>${x.paquete ? pil('hecho') : `<span class="pil aviso">${L('En curso', 'In progress')}</span>`}</a>`).join('')}</div></section>
     ${a ? `<section class="p"><div class="pt"><h2>${L('Documentos', 'Documents')}</h2><label class="b sec">${ico('upload')}<span>${L('Añadir PDF', 'Add PDF')}</span><input type="file" accept="application/pdf" hidden data-ch="subepdf" data-e="${e.id}" data-a="${a.id}"></label></div>${listaDocs(docsDe(e, a))}</section>` : ''}</div>
     ${a ? `<section class="p fl3"><div class="pt"><h2>${esc(a.cliente)}</h2></div><div class="ranura"></div>${flujo(e, a)}<div class="pie">${siguiente(e, a)}</div></section>` : ''}</div>`;
@@ -239,15 +249,14 @@ const listaDocs = (l, chk) => l.length ? `<ul class="docs">${l.map(d => `<li>${c
 const caja = document.createElement('div'); caja.className = 'caja3d'; caja.innerHTML = '<canvas aria-hidden="true"></canvas>'; let tresd;
 async function pon3d() {
   const r = $('.ranura'); if (!r) return; r.append(caja);
-  if (tresd === undefined) { tresd = null; try { await document.fonts.load('700 62px Bricolage'); tresd = (await import('./expediente3d.js')).crearExpediente($('canvas', caja), { fijo: matchMedia('(prefers-reduced-motion:reduce)').matches }); } catch { caja.classList.add('sin3d'); } }
+  if (tresd === undefined) { tresd = null; try { await document.fonts.load('700 62px Bricolage'); tresd = (await import('./tresd.js')).crearExpediente($('canvas', caja), { fijo: matchMedia('(prefers-reduced-motion:reduce)').matches }); } catch { caja.classList.add('sin3d'); } }
   const e = ruta[0] === 'empleado' ? emp(ruta[1]) : sel(), a = e && (ruta[0] === 'empleado' ? asg(e, ruta[2]) : ultimos(e)); if (!a || !tresd) return;
   let n = 0; for (const s of pasosDe(e, a).slice(0, 6)) if (buenos.includes(s[2]) || (n === 5 && s[2] === 'ficha')) n++; tresd.progreso(n);
 }
 function pinta(entra) {
-  marco(); const f = () => { $('#vista').innerHTML = V[ruta[0]](); $('#vista').className = 'v-' + ruta[0] + (entra ? ' entra' : ''); pon3d(); if (ruta[0] === 'nueva') montaNueva(); if (entra) cuentas(); };
+  marco(); const f = () => { $('#vista').innerHTML = V[ruta[0]](); $('#vista').className = 'v-' + ruta[0] ; pon3d(); if (ruta[0] === 'nueva') montaNueva(); pon_mapa(); };
   f();
 }
-function cuentas() { if (matchMedia('(prefers-reduced-motion:reduce)').matches) return; $$('[data-cuenta]').forEach(x => { const n = +x.dataset.cuenta, t0 = performance.now(); const p = t => { const k = Math.min(1, (t - t0) / 650); x.textContent = Math.round(n * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(p); }; requestAnimationFrame(p); }); }
 function navega(primera) { const r = location.hash.slice(1).split('/'); ruta = V[r[0]] ? r : ['inicio']; document.body.classList.remove('abierto'); const f = () => { pinta(true); scrollTo(0, 0); }; if (!primera && document.startViewTransition && !matchMedia('(prefers-reduced-motion:reduce)').matches) document.startViewTransition(f); else f(); if (!primera) $('#vista').focus({ preventScroll: true }); }
 
 // ---------- alta de asignación con OCR ----------
