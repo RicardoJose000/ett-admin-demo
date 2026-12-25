@@ -30,13 +30,14 @@ const T = {
     async s(d) { if (!d.nombre || !d.apellidos) return mal('Faltan datos obligatorios.', 'DAT'); const b = db(); b.trab[d.ipf] = d.nombre + ' ' + d.apellidos; guarda(b); ok('Ficha creada.', { ref: ref('TRA') }); }
   },
   contrato: {
-    v() { pinta('Generar contratos', 'Contrato de trabajo y contrat de mission.', c('ipf', 'NIE / DNI') + c('trabajador', 'Trabajador') + c('cliente', 'Empresa cliente') + c('centro', 'Centro de trabajo') + c('inicio', 'Inicio') + c('fin', 'Fin') + c('puesto', 'Puesto', '', 'w'), 'Generar PDF'); },
+    v() { pinta('Generar contratos', 'Contrato de trabajo, contrat de mission y CPD.', c('ipf', 'NIE / DNI') + c('trabajador', 'Trabajador') + c('cliente', 'Empresa cliente') + c('centro', 'Centro de trabajo') + c('inicio', 'Inicio') + c('fin', 'Fin') + c('puesto', 'Puesto', '', 'w'), 'Generar PDF'); },
     async s(d) {
       if (!db().trab[d.ipf]) return mal('El trabajador no existe en el portal.', 'TRA');
       const rf = ref('CON'), base = [['Trabajador', d.trabajador], ['Documento', d.ipf], ['Empresa cliente', d.cliente], ['Centro de trabajo', d.centro], ['Puesto', d.puesto], ['Inicio', d.inicio], ['Fin', d.fin]];
       ok('Contratos generados.', { ref: rf }, [
         { tipo: 'contrato', nombre: 'Contrato_trabajo.pdf', url: await pdfUrl({ titulo: 'Contrato de trabajo', sub: 'Trabajador puesto a disposición', ref: rf, filas: base, texto: ['Las partes acuerdan el presente contrato de prueba con los datos indicados. En la aplicación final se usan las plantillas reales de la empresa.', 'Firma de la empresa:                                                   Firma del trabajador:'] }) },
-        { tipo: 'mission', nombre: 'Contrat_de_mission.pdf', url: await pdfUrl({ titulo: 'Contrat de mission', sub: 'Salarié mis à disposition en France', ref: rf, filas: [['Salarié', d.trabajador], ['Document', d.ipf], ['Entreprise utilisatrice', d.cliente], ['Lieu de travail', d.centro], ['Poste', d.puesto], ['Début', d.inicio], ['Fin', d.fin]], texto: ['Document de test sans valeur juridique.'] }) }]);
+        { tipo: 'mission', nombre: 'Contrat_de_mission.pdf', url: await pdfUrl({ titulo: 'Contrat de mission', sub: 'Salarié mis à disposition en France', ref: rf, filas: [['Salarié', d.trabajador], ['Document', d.ipf], ['Entreprise utilisatrice', d.cliente], ['Lieu de travail', d.centro], ['Poste', d.puesto], ['Début', d.inicio], ['Fin', d.fin]], texto: ['Document de test sans valeur juridique.'] }) },
+        { tipo: 'cpd', nombre: 'CPD.pdf', url: await pdfUrl({ titulo: 'Contrato de puesta a disposición (CPD)', sub: 'Entre la ETT y la empresa usuaria', ref: rf, filas: [['Empresa usuaria', d.cliente], ['Trabajador', d.trabajador], ['Documento', d.ipf], ['Centro de trabajo', d.centro], ['Puesto', d.puesto], ['Inicio', d.inicio], ['Fin', d.fin]], texto: ['Documento de prueba sin validez.'] }) }]);
     }
   },
   a1: {

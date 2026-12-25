@@ -18,8 +18,16 @@ function carga() { return window.Tesseract ? Promise.resolve() : new Promise((ok
 export async function leer(img, avance = () => {}) {
   await carga(); leer.av = avance;
   motor ??= window.Tesseract.createWorker('spa', 1, { workerPath: base + 'worker.min.js', corePath: base.replace(/\/$/, ''), langPath: base.replace(/\/$/, ''), workerBlobURL: false, logger: m => leer.av(m.status === 'recognizing text' ? .3 + m.progress * .7 : .15) }).catch(e => { motor = null; throw e; });
-  const { data } = await (await motor).recognize(img);
-  return { texto: data.text, confianza: Math.round(data.confidence), datos: extraer(data.text) };
+  const { data } = await (await motor).recognize(img, {}, { text: true, blocks: true });
+  return { texto: data.text, confianza: Math.round(data.confidence), ...conDudas(extraer(data.text), data) };
+}
+// Un campo es dudoso si está vacío, si el NIE no cuadra o si alguna de sus palabras se leyó con poca seguridad.
+const OPC = ['provincia', 'lugarNac', 'pasaporte'];
+function conDudas(datos, data) {
+  const W = (data.blocks || []).flatMap(b => b.paragraphs.flatMap(p => p.lines.flatMap(l => l.words))).map(w => [norm(w.text).replace(/[^A-Z0-9]/g, ''), w.confidence]), dudas = [];
+  for (const [k, v] of Object.entries(datos)) { if (!v) { if (!OPC.includes(k)) dudas.push(k); continue; } if (k === 'nie' && !nieValido(v)) { dudas.push(k); continue; }
+    const ps = /^\d{4}-/.test(v) ? [v.split('-').reverse().join('')] : norm(v).split(/[^A-Z0-9]+/).filter(Boolean); if (ps.some(p => { const c = W.filter(w => w[0] === p).map(w => w[1]); return c.length && Math.max(...c) < 78; })) dudas.push(k); }
+  return { datos, dudas };
 }
 export function extraer(t) {
   const L = t.split(/\n/).map(norm).filter(Boolean);
